@@ -1,0 +1,11 @@
+pandas>=2.2
+pyarrow>=15
+numpy
+scikit-learn>=1.5
+statsmodels
+xgboost
+geopandas
+fastapi
+uvicorn
+pytest
+jupyter
