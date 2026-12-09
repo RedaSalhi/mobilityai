@@ -2,7 +2,7 @@
 
 *Intelligent Urban Mobility Analytics — prédire la durée d'une course en taxi à New York*
 
-> Statut : brouillon v0.1 (5 décembre 2026). Jalon 1 : à pousser avant le 15 décembre (bonus), au plus tard le 16 décembre 2026 à 23 h 59.
+> Statut : version 1.0, rendu du jalon 1 (6 décembre 2026).
 
 ## La question
 
