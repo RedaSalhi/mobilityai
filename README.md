@@ -1,4 +1,4 @@
-# MobilityAI — prédire la durée d'une course en taxi à New York
+# MobilityAI : prédire la durée d'une course en taxi à New York
 
 Projet de Machine Learning (Centrale Méditerranée), par Fatima Ezzahra El Mouden, Fatima Zohra El Ayadi et Reda Salhi. Client fictif : opérations d'Uber à New York ; décideur : le COO.
 
