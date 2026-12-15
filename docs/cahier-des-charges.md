@@ -2,18 +2,18 @@
 
 *Intelligent Urban Mobility Analytics — prédire la durée d'une course en taxi à New York*
 
-> Statut : version 1.0, rendu du jalon 1 (6 décembre 2026).
+> Statut : version 1.1 (15 décembre 2026). Les deux retours de l'enseignant sur le jalon 1 sont intégrés : le commanditaire devient la TLC, propriétaire des données Yellow Taxi, et les deux coûts d'erreur sont chiffrés en dollars (ligne 1). Détail en fin de document. Version 1.0 : rendu du jalon 1 (6 décembre 2026).
 
 ## La question
 
-> **Le COO d'Uber à New York doit-il remplacer l'estimation de durée affichée aux passagers par un modèle d'apprentissage automatique, si ce modèle réduit d'au moins 20 % l'erreur absolue moyenne (en minutes) par rapport à la médiane historique du trajet, sur les courses intra-urbaines de New York (zones TLC, données 2024) ?**
+> **La présidence de la TLC (Taxi & Limousine Commission de New York) doit-elle afficher aux passagers des taxis jaunes une durée de course estimée par un modèle d'apprentissage automatique, à la place de la médiane historique du trajet, si ce modèle réduit d'au moins 20 % l'erreur absolue moyenne (en minutes) sur les courses de taxis jaunes de New York (zones TLC, données 2024) ?**
 
 | Marqueur    | Dans la question                                                                         |
 | ----------- | ---------------------------------------------------------------------------------------- |
-| Décision   | remplacer (ou non) l'estimation de durée actuelle par le modèle                        |
+| Décision   | afficher (ou non) la durée estimée par le modèle à la place de la médiane historique   |
 | Mesure      | erreur absolue moyenne (MAE, en minutes), gain d'au moins 20 % sur la référence naïve |
-| Périmètre | courses de New York, zone de départ → zone d'arrivée TLC, année 2024                 |
-| Responsable | le COO (Chief Operating Officer), qui signe la mise en production                        |
+| Périmètre | courses de taxis jaunes de New York, zone de départ → zone d'arrivée TLC, année 2024 |
+| Responsable | la présidence de la TLC (Commissioner), qui signe la mise en service                     |
 
 Question officielle du projet : *How can machine learning predict urban taxi trip duration based on pickup time, origin, destination and contextual information to improve passenger ETA accuracy and operational planning?*
 
@@ -21,12 +21,19 @@ Question officielle du projet : *How can machine learning predict urban taxi tri
 
 ### 1. La décision
 
-Le COO décide s'il déploie le modèle comme moteur d'estimation de durée (ETA) affiché au passager au moment de la réservation, et s'il l'utilise pour la planification opérationnelle (répartition des chauffeurs aux heures de pointe, aéroports).
+La TLC décide si elle fournit le modèle comme estimation officielle de durée (ETA), affichée au passager sur l'écran arrière des taxis jaunes et dans les applications de réservation de taxis agréées, et si elle l'utilise pour informer la régulation (files d'attente des aéroports, heures de pointe). Ce sont ses propres données : la TLC collecte les courses Yellow Taxi utilisées ici.
 
 - **Go** : MAE sur le test au moins 20 % sous la référence naïve, *et* aucun arrondissement (borough) dont la MAE se dégrade par rapport à la référence.
 - **No-go** : sinon. On garde l'estimation actuelle et le rapport explique pourquoi.
 
-Coût d'une erreur : une durée sous-estimée crée de l'insatisfaction et des annulations (le passager attend plus que prévu) ; une durée surestimée fait perdre des réservations au profit de la concurrence. Le mémo client chiffre ces deux coûts en euros.
+**Coût d'une erreur, en dollars.** Les deux erreurs n'ont pas le même coût ; chacune est chiffrée avec une hypothèse explicite :
+
+| Erreur | Qui la paie | Hypothèse | Coût |
+|---|---|---|---|
+| **Sous-estimation** (la course dure plus que l'annonce) | le passager, qui perd du temps qu'il n'avait pas prévu | valeur du temps d'un passager : 20 $ par heure, majorée de 50 % parce qu'un retard non annoncé pèse plus qu'une minute de trajet prévue | **0,50 $ par minute sous-estimée** |
+| **Surestimation** (la course dure moins que l'annonce) | la profession des taxis jaunes, qui perd des courses | 1 % des passagers renoncent au taxi (VTC, métro) par minute de surestimation ; chaque renoncement coûte une course au tarif moyen, 19,18 $ (`fare_amount` moyen des courses d'entraînement 2024) | **0,19 $ par minute surestimée** |
+
+Pour un modèle : coût par course = minutes sous-estimées par course × 0,50 $ + minutes surestimées par course × 0,19 $ ; coût annuel = coût par course × 40,3 M courses (taxis jaunes 2024 après filtres). Une minute sous-estimée coûte donc environ 2,6 fois une minute surestimée. Ces montants sont des ordres de grandeur, calculés dans le notebook 03 (`reports/jalon2_couts_dollars.csv`) ; ils ne remplacent pas le critère de décision sur la MAE, ils disent ce que vaut un gain.
 
 ### 2. La cible
 
@@ -41,8 +48,9 @@ Coût d'une erreur : une durée sous-estimée crée de l'insatisfaction et des a
 - **Métrique principale : MAE en minutes.** Elle se lit directement (« en moyenne, l'ETA se trompe de X minutes »), et elle est robuste aux quelques courses extrêmes.
 - Métriques secondaires :
   - RMSE, qui pénalise les grosses erreurs ;
-  - part des courses prédites à ± 5 minutes près (indicateur compris par le COO) ;
-  - erreur moyenne signée (biais), car un modèle qui sous-estime systématiquement coûte plus cher qu'un modèle qui surestime.
+  - part des courses prédites à ± 5 minutes près (indicateur parlant pour la TLC et les passagers) ;
+  - erreur moyenne signée (biais), car un modèle qui sous-estime systématiquement coûte plus cher qu'un modèle qui surestime (0,50 $ contre 0,19 $ par minute, ligne 1) ;
+  - coût des erreurs en dollars par course et par an (ligne 1).
 - Chaque métrique est aussi calculée **par borough et par tranche horaire**.
 
 ### 4. Les garde-fous
@@ -62,7 +70,7 @@ Coût d'une erreur : une durée sous-estimée crée de l'insatisfaction et des a
 | Open-Meteo, archive historique (Central Park)       | précipitations, neige, température horaires                                                | 8 784 heures                                   |
 | Calendrier fédéral américain                     | jours fériés                                                                               | —                                             |
 
-Options si le temps le permet : les données 2023 pour allonger l'entraînement, et les données High Volume FHV (qui contiennent les courses Uber) pour vérifier que le modèle se transfère.
+Option si le temps le permet : les données 2022 et 2023 pour allonger l'entraînement. Les courses des VTC (données High Volume FHV) sont hors périmètre : la décision porte sur les taxis jaunes.
 
 Toutes les données sont téléchargées par `make data` (script `batch/download.sh`) ; aucun fichier de données n'est versionné.
 
@@ -99,9 +107,9 @@ Le rapport, le mémo et les slides sont rédigés à plusieurs.
 ### Le persona
 
 - **Nous** : MobilityAI, équipe de data science spécialisée en mobilité urbaine.
-- **Le client** : Uber, opérations à New York.
-- **Qui signe** : le Chief Operating Officer (COO), responsable de la qualité de service et de la planification de la flotte.
-- **Le problème** : les estimations de durée de course sont imprécises, ce qui crée de l'insatisfaction côté passagers et fausse la planification.
+- **Le client** : la TLC (NYC Taxi & Limousine Commission), l'agence de la ville de New York qui régule les taxis jaunes et les VTC, et qui publie les données des courses.
+- **Qui signe** : la présidence de la TLC (Commissioner), responsable de la qualité du service rendu aux passagers.
+- **Le problème** : la durée annoncée aux passagers des taxis jaunes est imprécise. Les passagers arrivent plus tard que prévu, et des taxis perdent des courses face aux VTC, dont les applications affichent une durée.
 
 ### Les membres
 
@@ -125,3 +133,10 @@ Le rapport, le mémo et les slides sont rédigés à plusieurs.
 - **Métier visé** : Pricing de produits (payoff structuring).
 - **Pourquoi cette voie** : le goût des mathématiques et de leurs applications.
 - **Centres d'intérêt** : voyages, découverte de nouvelles cultures, cyclisme.
+
+## Retours de l'enseignant sur le jalon 1, et ce qui a changé
+
+| Retour | Changement (version 1.1) |
+|---|---|
+| Le persona est Uber, mais les données principales sont celles des Yellow Taxi : prendre les données High Volume FHV, ou changer de commanditaire. | Le commanditaire devient la **TLC**, qui produit elle-même les données Yellow Taxi. La question, la ligne 1 et le persona sont réécrits ; les données, la métrique et le seuil ne changent pas. |
+| Chiffrer les deux coûts d'erreur (sous-estimation, surestimation) en dollars, avec une hypothèse explicite. | Ligne 1 : 0,50 $ par minute sous-estimée, 0,19 $ par minute surestimée, avec leurs hypothèses ; les coûts de chaque modèle sont calculés dans le notebook 03. |
